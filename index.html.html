@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ปันที่นั่ง</title>
+<script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+<style>
+  body { font-family: sans-serif; margin: 0; padding: 20px; background: #fff; color: #17302a; }
+  h1 { margin: 0 0 8px; }
+  button { width: 100%; padding: 16px; font-size: 18px; border: 0; border-radius: 8px; background: #17624d; color: #fff; }
+  button:disabled { opacity: .5; }
+  #msg { min-height: 1.5em; }
+  #list { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 20px; }
+  .t { padding: 14px; border-radius: 8px; border: 2px solid #17624d; }
+  .busy { border-color: #a33a2b; background: #fbeae7; }
+</style>
+</head>
+<body>
+<h1>ปันที่นั่ง</h1>
+<p id="msg" role="status">กำลังโหลด...</p>
+<button id="btn" hidden></button>
+<div id="list"></div>
+<script>
+const LIFF_ID = 'ใส่ LIFF ID';
+const API = 'https://script.google.com/macros/s/AKfycbyxS085BciucDnbm0TaL7JeQ-WFgKnmKLiVBeFovnx9Sv-7X0C3vWpr9HLP1VPOqTnz/exec';
+const $ = id => document.getElementById(id);
+let table;
+
+async function call(action) {
+  $('btn').disabled = true;
+  try {
+    const res = await fetch(API, { method: 'POST',
+      body: JSON.stringify({ action, table, idToken: liff.getIDToken() }) });
+    const data = await res.json();
+    $('msg').textContent = data.message;
+    if (data.ok) render(data.tables);
+  } catch (e) {
+    $('msg').textContent = 'เชื่อมต่อไม่ได้ ลองใหม่อีกครั้ง';
+  }
+  $('btn').disabled = false;
+}
+
+function render(tables) {
+  $('list').replaceChildren(...tables.map(t => {
+    const d = document.createElement('div');
+    d.className = 't' + (t.status === 'ว่าง' ? '' : ' busy');
+    d.textContent = t.id + ' ' + t.status + (t.mine ? ' (ของคุณ)' : '');
+    return d;
+  }));
+  const t = tables.find(x => x.id === table);
+  const btn = $('btn');
+  btn.hidden = !t || (t.status !== 'ว่าง' && !t.mine);
+  if (btn.hidden) return;
+  btn.textContent = (t.mine ? 'เช็กเอาต์โต๊ะ ' : 'เช็กอินโต๊ะ ') + t.id;
+  btn.onclick = () => call(t.mine ? 'out' : 'in');
+}
+
+liff.init({ liffId: LIFF_ID }).then(() => {
+  if (!liff.isLoggedIn()) return liff.login({ redirectUri: location.href });
+  table = new URLSearchParams(location.search).get('table');
+  call('status');
+}).catch(() => { $('msg').textContent = 'เปิดระบบไม่สำเร็จ ตรวจสอบ LIFF ID'; });
+</script>
+</body>
+</html>
